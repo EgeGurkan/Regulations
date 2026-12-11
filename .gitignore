@@ -1,0 +1,15 @@
+# Excel ve yerel veri dosyaları kesinlikle depoya eklenmez
+*.xlsx
+*.xls
+*.csv
+*.pdf
+*.docx
+data/
+assets/*.xlsx
+
+# İşletim sistemi ve editör dosyaları
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

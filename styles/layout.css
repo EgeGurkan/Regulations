@@ -1,0 +1,177 @@
+@layer layout {
+  .app-shell {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-height: 100dvh;
+    background: var(--bg);
+  }
+
+  /* Apple translucent top navigation bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 20px;
+    background: var(--surface-glass);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .topbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: linear-gradient(145deg, #1d1d1f, #3a3a3c);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .brand-text {
+    display: flex;
+    align-items: center;
+  }
+
+  .brand-text h1 {
+    font-size: 18px;
+    font-weight: 650;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    white-space: nowrap;
+  }
+
+  .topbar-center {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Main 3-column workspace */
+  .workspace {
+    display: grid;
+    grid-template-columns: 290px minmax(0, 1fr) 390px;
+    gap: 14px;
+    padding: 14px 16px 16px;
+    height: calc(100dvh - 57px);
+    min-height: 620px;
+    overflow: hidden;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    container-type: inline-size;
+  }
+
+  .panel-header {
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .panel-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    min-height: 0;
+  }
+
+  /* Center stage: 3D canvas + live compliance ribbon */
+  .stage-column {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 12px;
+    min-height: 0;
+  }
+
+  .stage-3d-wrap {
+    position: relative;
+    background: radial-gradient(circle at 50% 35%, #ffffff 0%, #eef1f6 100%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    min-height: 360px;
+  }
+
+  #canvas3d {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+  }
+
+  #canvas3d:active {
+    cursor: grabbing;
+  }
+
+  /* Inventory Table View */
+  .table-workspace {
+    padding: 16px 20px;
+    height: calc(100dvh - 57px);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow: hidden;
+  }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  @media (max-width: 1280px) {
+    .workspace {
+      grid-template-columns: 250px minmax(0, 1fr) 350px;
+    }
+  }
+
+  @media (max-width: 1024px) {
+    .workspace {
+      grid-template-columns: 1fr;
+      height: auto;
+      overflow: visible;
+    }
+    .stage-3d-wrap {
+      height: 460px;
+    }
+    .panel {
+      max-height: 540px;
+    }
+    .kpi-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
