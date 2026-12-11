@@ -36,16 +36,16 @@ const state = {
   inventory: [],
   filtered: [],
   selectedIndex: -1,
-  mode: 'gap',
-  view: 'studio',
-  inspectorTab: 'mimari',
+  mode: 'gap', // 'gap' | 'legal'
+  view: 'studio', // 'studio' | 'table'
+  inspectorTab: 'mimari', // 'mimari' | 'kacis' | 'sistem' | 'rapor'
   editMode: false,
   activeHotspot: null,
   search: '',
   inspectorSearch: '',
   regionFilter: '',
   statusFilter: '',
-  personFilter: '',
+  personFilter: '', // "roleKey::personName" or ""
   importedBuffer: null,
   importedFileName: null,
 };
@@ -271,7 +271,7 @@ function renderStageAndCompliance() {
     $('#stageTitle').textContent = 'Excel Verisi Bekleniyor';
     $('#stageSubtitle').textContent = 'Başlamak için Excel İçe Aktar butonunu kullanın veya Düzenleme Modu üzerinden yeni kayıt ekleyin.';
     $('#stageBadges').innerHTML = '';
-    $('#complianceSummaryText').textContent = 'Kural motoru hazır (2007 & 2026 Büro)';
+    $('#complianceSummaryText').textContent = 'Kural motoru hazır (2007 & 2026)';
     $('#catChips').innerHTML = `
       <div style="grid-column:1/-1;font-size:12.5px;color:var(--ink-secondary);padding:4px 2px;">
         Excel tablosu içe aktarıldığında tüm şubelerin 2007 ve 2026 uygunluk durumu, 3D modeli ve madde dayanakları burada canlı olarak hesaplanır.
@@ -411,6 +411,7 @@ function renderInspector() {
   const wrap = document.createElement('div');
   wrap.className = 'field-group';
 
+  // Düzenleme Modu açıkken Kimlik & Sorumlu Ekip alanlarını Mimari sekmesinin en üstünde (veya aramada eşleşirse) göster
   const showIdentity = state.editMode && (state.inspectorTab === 'mimari' || Boolean(qInsp));
   const matchedIdentity = showIdentity
     ? IDENTITY_FIELDS.filter((idf) => !qInsp || idf.label.toLocaleLowerCase('tr').includes(qInsp) || idf.col.toLocaleLowerCase('tr').includes(qInsp))
@@ -461,6 +462,7 @@ function renderInspector() {
     sistem: ['mekanik', 'elektrik'],
   }[state.inspectorTab] || ['mimari'];
 
+  // Arama varsa tüm sekmelerdeki alanlarda ara; yoksa sadece aktif sekme
   const fields = qInsp
     ? EXCEL_COLUMNS.filter((c) => c.group && (c.label.toLocaleLowerCase('tr').includes(qInsp) || c.col.toLocaleLowerCase('tr') === qInsp))
     : EXCEL_COLUMNS.filter((c) => groupFilter.includes(c.group));
@@ -699,6 +701,7 @@ function renderAll() {
 }
 
 function bindEvents() {
+  // Mode switch
   $$('#modeSwitch button').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.mode = btn.dataset.mode;
@@ -708,10 +711,12 @@ function bindEvents() {
     });
   });
 
+  // View switch
   $$('#viewSwitch button').forEach((btn) => {
     btn.addEventListener('click', () => setView(btn.dataset.view));
   });
 
+  // Edit mode toggle
   $('#editModeBtn').addEventListener('click', () => {
     state.editMode = !state.editMode;
     $('#editModeBtn').setAttribute('aria-pressed', String(state.editMode));
@@ -722,6 +727,7 @@ function bindEvents() {
     showToast(state.editMode ? 'Düzenleme Modu açıldı: Kimlik düzenleyebilir, kayıt ekleyip silebilirsiniz.' : 'Düzenleme Modu kapatıldı.');
   });
 
+  // Add new record
   $('#addRowBtn').addEventListener('click', () => {
     const nextNo = state.inventory.length + 1;
     const newItem = {
@@ -752,6 +758,7 @@ function bindEvents() {
     showToast('Yeni kayıt eklendi. Sağ panelden bilgilerini düzenleyebilirsiniz.');
   });
 
+  // Delete selected record
   $('#deleteRowBtn').addEventListener('click', () => {
     const cur = getSelected();
     if (!cur) return;
@@ -764,6 +771,7 @@ function bindEvents() {
     showToast('Kayıt silindi.');
   });
 
+  // Filters
   $('#searchInput').addEventListener('input', (e) => {
     state.search = e.target.value;
     renderBranchList();
@@ -785,6 +793,7 @@ function bindEvents() {
     if (state.view === 'table') renderTableView();
   });
 
+  // Clear all filters
   $('#clearFiltersBtn').addEventListener('click', () => {
     state.search = '';
     state.regionFilter = '';
@@ -799,6 +808,7 @@ function bindEvents() {
     showToast('Tüm filtreler temizlendi.');
   });
 
+  // Inspector tabs & search
   $$('.inspector-tabs button').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.inspectorTab = btn.dataset.tab;
@@ -813,6 +823,7 @@ function bindEvents() {
     renderInspector();
   });
 
+  // 3D Camera HUD
   $$('[data-cam]').forEach((btn) => {
     btn.addEventListener('click', () => {
       $$('[data-cam]').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
@@ -829,10 +840,12 @@ function bindEvents() {
     scene3d?.setXray(next);
   });
 
+  // Native <dialog> Excel Import modal
   const importDialog = $('#importDialog');
   $('#openImportBtn').addEventListener('click', () => importDialog.showModal());
   $('#closeImportBtn').addEventListener('click', () => importDialog.close());
 
+  // Native <dialog> KVKK & Privacy modal
   const kvkkDialog = $('#kvkkDialog');
   $('#openKvkkBtn')?.addEventListener('click', () => kvkkDialog.showModal());
   $('#closeKvkkBtn')?.addEventListener('click', () => kvkkDialog.close());
@@ -855,6 +868,7 @@ function bindEvents() {
     try {
       showToast('Excel okunuyor...');
       const { rows, buffer, fileName } = await importExcelFile(file);
+      // Tüm mevcut verileri ve filtreleri sıfırla, sadece yeni Excel verisini yükle
       state.inventory = rows;
       state.filtered = [];
       state.importedBuffer = buffer;
@@ -897,12 +911,13 @@ function bindEvents() {
     processFile(e.dataTransfer.files[0]);
   });
 
+  // Export Excel
   $('#exportBtn').addEventListener('click', async () => {
     try {
       showToast('Excel dosyası hazırlanıyor...');
       const outName = state.importedFileName
         ? state.importedFileName.replace(/\.xlsx$/i, '_Duzeltilmis.xlsx')
-        : 'Yangin_Degerlendirme_Duzeltilmis.xlsx';
+        : 'Yangin_Degerlendirme_v9_Duzeltilmis.xlsx';
       await exportExcelFile(state.inventory, state.importedBuffer, outName);
       showToast(`${outName} indirildi.`);
     } catch (err) {
@@ -921,6 +936,7 @@ function init() {
       $$('[data-cam]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.cam === 'iso' ? 'true' : 'false'));
     }
   );
+  // Başlangıçta hiçbir hassas veri yüklü değil; tamamen boş başlar
   populateRegionFilter();
   populatePersonFilter();
   renderAll();

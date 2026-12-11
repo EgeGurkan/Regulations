@@ -2,17 +2,20 @@
 
 **Binaların Yangından Korunması Hakkında Yönetmelik** (19.12.2007 ve 27.11.2026) hükümlerine göre büro ve hizmet binalarının teknik ön değerlendirmesini yapan, **3D etkileşimli bina modelleyicisi** ve **Excel (`.xlsx`) içe/dışa aktarım** desteği sunan modern, tamamen tarayıcı tabanlı (client-side) web uygulamasıdır.
 
-- **Live** [https://egegurkan.github.io/Regulations/](https://egegurkan.github.io/Regulations/)
+- **Canlı Uygulama (GitHub Pages):** [https://egegurkan.github.io/Regulations/](https://egegurkan.github.io/Regulations/)
 
 ---
 
 ## Özellikler
 
 - **İki Seçilebilir Değerlendirme Modu:**
-  - **2026 Gap:** Tüm yapıları 27.11.2026 tarihli yeni yönetmeliğin büro sınıfı eşiklerine göre denetler ve geçiş açığını raporlar.
+  - **2026 Gap:** Tüm yapıları 27.11.2026 tarihli yeni yönetmeliğin eşiklerine göre denetler ve geçiş açığını raporlar.
   - **2026 Hukuki Muafiyet (Md. 141):** 2007 yönetmeliğine uygun mevcut yapılarda yalnızca hukuken zorunlu kılınan **EV Şarj (Md. 60)** ve **GES (Md. 141/5)** tedbirlerini denetler.
+- **Çoklu Bina Fonksiyonu & v9 (83 Sütun) Uyumluluğu:**
+  - `Tür` sütununa göre Büro/Şube (`10 m²/kişi`), Depo/Arşiv (`30 m²/kişi`), Müze (`5 m²/kişi`) ve Lokal/Sosyal Tesis (`1,5 m²/kişi`) katsayıları ve kaçış mesafeleri otomatik hesaplanır.
+  - v9 (`A..CE`, 83 sütun), v8/v7 (`A..BY`, 77 sütun) ve v6 (`A..BW`, 75 sütun) Excel şablonlarını otomatik tanır.
 - **Etkileşimli 3D Bina / Şube Modelleyici (Three.js):**
-  - Bina/yapı yüksekliği, kat ve bodrum sayısı, alan, çıkış kapısı ölçüleri, açılma yönü yayı, koridor genişliği, çıkmaz koridor, kaçış mesafesi, 3D merdiven basamakları, rampa, yangın tüpleri, yangın dolabı, sprinkler, duman dedektörleri, GES ve EV şarj ünitesi canlı olarak güncellenir.
+  - Bina/yapı yüksekliği, kat ve bodrum sayısı, alan, çıkış kapısı ölçüleri, açılma yönü yayı, koridor genişliği, çıkmaz koridor, kaçış mesafesi, 3D merdiven basamakları, rampa, yangın tüpleri, yangın dolabı, sprinkler, duman dedektörleri, çatı/cephe GES ve EV şarj ünitesi canlı olarak güncellenir.
   - 3D üzerindeki ölçü etiketlerine tıklayarak ilgili parametreye doğrudan odaklanılabilir.
   - Boşta kaldığında yumuşak geçişle **İzometrik** görünüme döner ve otomatik dönmeye başlar.
 - **Excel İçe ve Dışa Aktarım (ExcelJS):**
