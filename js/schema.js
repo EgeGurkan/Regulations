@@ -1,4 +1,4 @@
-// Yangin_Degerlendirme_v8.xlsx — A..BY (77 sütun) tam şema haritası
+// Yangın Değerlendirme v9.xlsx — A..CE (83 sütun) tam şema haritası
 export const DROPDOWNS = {
   sorumlulukTipi: [
     'Müstakil Banka Binası / GM',
@@ -43,6 +43,7 @@ export const DROPDOWNS = {
     'Var - Yönetmeliğe Uygun',
     'Var - Eksik (Acil Kesici / Plan / Sprinkler Yok)',
   ],
+  gesKonumu: ['Yok', 'Çatı', 'Cephe'],
 };
 
 // Sütun harfi <-> alan adı eşleştirmesi (1_Bina_Envanter_Girisi)
@@ -77,8 +78,8 @@ export const EXCEL_COLUMNS = [
   { col: 'X', key: 'binaYuksekligi', label: 'Bina Yüksekliği', unit: 'm', type: 'number', min: 0, max: 300, step: 0.5, group: 'mimari', hotspot: 'height' },
   { col: 'Y', key: 'yapiYuksekligi', label: 'Yapı Yüksekliği (Bodrum Dahil)', unit: 'm', type: 'number', min: 0, max: 350, step: 0.5, group: 'mimari', hotspot: 'height' },
   { col: 'Z', key: 'merdivenEviYuksekligi', label: 'Merdiven Evi Yüksekliği', unit: 'm', type: 'number', min: 0, max: 350, step: 0.5, group: 'mimari', hotspot: 'stairs' },
-  { col: 'AA', key: 'toplamKapaliAlan', label: 'Toplam Kapalı Alan', unit: 'm²', type: 'number', min: 0, max: 1000000, step: 10, group: 'mimari', hotspot: 'area' },
-  { col: 'AB', key: 'enBuyukKatAlan', label: 'En Büyük Kat Alanı', unit: 'm²', type: 'number', min: 0, max: 500000, step: 10, group: 'mimari', hotspot: 'area' },
+  { col: 'AA', key: 'toplamKapaliAlan', label: 'Toplam Kapalı / Net Kullanım Alanı (Ek-5)', unit: 'm²', type: 'number', min: 0, max: 1000000, step: 10, group: 'mimari', hotspot: 'area' },
+  { col: 'AB', key: 'enBuyukKatAlan', label: 'En Büyük Kat Net Kullanım Alanı (Ek-5)', unit: 'm²', type: 'number', min: 0, max: 500000, step: 10, group: 'mimari', hotspot: 'area' },
   { col: 'AC', key: 'binaOturmaAlani', label: 'Bina Oturma Alanı', unit: 'm²', type: 'number', min: 0, max: 500000, step: 10, group: 'mimari', hotspot: 'area' },
   { col: 'AD', key: 'toplamKatSayisi', label: 'Toplam Kat Sayısı (Bodrum Dahil)', unit: 'kat', type: 'number', min: 1, max: 100, step: 1, group: 'mimari', hotspot: 'height' },
   { col: 'AE', key: 'bodrumKatSayisi', label: 'Bodrum Kat Sayısı', unit: 'kat', type: 'number', min: 0, max: 15, step: 1, group: 'mimari', hotspot: 'basement' },
@@ -133,12 +134,21 @@ export const EXCEL_COLUMNS = [
   { col: 'BS', key: 'evSarjKesmeButonu', label: 'EV Şarj Acil Durum Kesme Butonu (Var/Yok)', type: 'select', options: 'varYokUygulanmaz', group: 'elektrik', hotspot: 'roof' },
   { col: 'BT', key: 'gesDurumu', label: 'GES (Güneş Enerjisi) Durumu (Md.68/141)', type: 'select', options: 'ges', group: 'elektrik', hotspot: 'roof' },
   { col: 'BU', key: 'ekipTatbikat', label: 'Ekip / Tatbikat / Periyodik Bakım (Md.128)', type: 'select', options: 'varYok', group: 'elektrik' },
-  { col: 'BV', key: 'notlar', label: 'Genel / Madde Bazlı Notlar', type: 'textarea', group: 'elektrik' },
 
-  // BW-BY: Otomatik Formül Sütunları
-  { col: 'BW', key: 'tabiStatu', label: 'Tabi Olduğu Statü', type: 'formula' },
-  { col: 'BX', key: 'katKullanici', label: 'En Yoğun Kat Kullanıcı', type: 'formula' },
-  { col: 'BY', key: 'toplamKullanici', label: 'Toplam Kullanıcı', type: 'formula' },
+  // BV-CA: v9 Yeni Yönetmelik Kontrolleri
+  { col: 'BV', key: 'kazanKapasiteKw', label: 'Kazan Dairesi Isıl Kapasitesi (2007 Md.94/164)', unit: 'kW', type: 'number', min: 0, max: 50000, step: 10, group: 'mekanik', hotspot: 'basement', mustakilOnly: true },
+  { col: 'BW', key: 'gesKonumu', label: 'GES Konumu (Yok / Çatı / Cephe)', type: 'select', options: 'gesKonumu', group: 'elektrik', hotspot: 'roof' },
+  { col: 'BX', key: 'koridorYuksekligi', label: 'En Dar Koridor Yüksekliği (2026 Md.33/5)', unit: 'cm', type: 'number', min: 0, max: 600, step: 5, group: 'kacis', hotspot: 'corridor' },
+  { col: 'BY', key: 'katTahliyePlani', label: 'Kat Tahliye Planı Asılı mı? (Md.5/11)', type: 'select', options: 'varYok', group: 'kacis' },
+  { col: 'BZ', key: 'haberlesme112', label: '112 Otomatik Haberleşme Santrali (Md.76/3)', type: 'select', options: 'varYokUygulanmaz', group: 'elektrik' },
+  { col: 'CA', key: 'geriGirisKapisi', label: 'Merdivenden Kata Geri Giriş Kapısı (4+ Katta Bir, Md.47/4)', type: 'select', options: 'varYokUygulanmaz', group: 'kacis', hotspot: 'stairs' },
+
+  { col: 'CB', key: 'notlar', label: 'Genel / Madde Bazlı Notlar', type: 'textarea', group: 'elektrik' },
+
+  // CC-CE: Otomatik Formül Sütunları
+  { col: 'CC', key: 'tabiStatu', label: 'Tabi Olduğu Statü', type: 'formula' },
+  { col: 'CD', key: 'katKullanici', label: 'En Yoğun Kat Kullanıcı', type: 'formula' },
+  { col: 'CE', key: 'toplamKullanici', label: 'Toplam Kullanıcı', type: 'formula' },
 ];
 
 export const COLUMN_BY_KEY = Object.fromEntries(EXCEL_COLUMNS.map(c => [c.key, c]));
@@ -204,6 +214,12 @@ export function createSampleTechnicalData(isMustakil = false) {
       evSarjKesmeButonu: 'Uygulanmaz',
       gesDurumu: 'GES Yok',
       ekipTatbikat: 'Var',
+      kazanKapasiteKw: 200,
+      gesKonumu: 'Yok',
+      koridorYuksekligi: 240,
+      katTahliyePlani: 'Var',
+      haberlesme112: 'Uygulanmaz',
+      geriGirisKapisi: 'Var',
       notlar: '',
     };
   }
@@ -265,6 +281,12 @@ export function createSampleTechnicalData(isMustakil = false) {
     evSarjKesmeButonu: 'Uygulanmaz',
     gesDurumu: 'GES Yok',
     ekipTatbikat: 'Var',
+    kazanKapasiteKw: 0,
+    gesKonumu: 'Yok',
+    koridorYuksekligi: 240,
+    katTahliyePlani: 'Var',
+    haberlesme112: 'Uygulanmaz',
+    geriGirisKapisi: 'Uygulanmaz',
     notlar: '',
   };
 }

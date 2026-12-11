@@ -253,7 +253,8 @@ export class BuildingScene3D {
     const hasDetect = data.otomatikAlgilama === 'Var';
     const hasEmgSign = data.acilYonlendirme === 'Var' || (data.acilYonlendirme === undefined && data.acilAydinlatma === 'Var');
     const hasCabinet = data.yanginDolabi === 'Var';
-    const hasGES = String(data.gesDurumu || '').startsWith('Var');
+    const hasGES = String(data.gesDurumu || '').startsWith('Var') || data.gesKonumu === 'Çatı' || data.gesKonumu === 'Cephe';
+    const isFacadeGES = data.gesKonumu === 'Cephe';
     const hasEV = String(data.evSarj || '').startsWith('Var');
     const hasParking = (Number(data.kapaliOtoparkAlani) || 0) > 0;
     const opensOut = data.kapiYonuDisari !== 'Hayır';
@@ -594,18 +595,24 @@ export class BuildingScene3D {
       }
     }
 
-    // 10. Çatı GES Panelleri
+    // 10. Çatı veya Cephe GES Panelleri
     if (hasGES) {
       const panelMat = new THREE.MeshStandardMaterial({
         color: hs.roof === 'fail' ? 0xd70015 : 0x1e3a8a,
         metalness: 0.65,
         roughness: 0.22,
       });
-      for (let r = -1; r <= 1; r += 2) {
-        const pv = new THREE.Mesh(new THREE.BoxGeometry(W * 0.66, 0.07, D * 0.26), panelMat);
-        pv.position.set(0, aboveH + 0.56, r * D * 0.22);
-        pv.rotation.x = 0.22;
+      if (isFacadeGES) {
+        const pv = new THREE.Mesh(new THREE.BoxGeometry(W * 0.62, Math.max(1.8, aboveH * 0.48), 0.08), panelMat);
+        pv.position.set(0, aboveH * 0.65, D / 2 + 0.14);
         this.buildingGroup.add(pv);
+      } else {
+        for (let r = -1; r <= 1; r += 2) {
+          const pv = new THREE.Mesh(new THREE.BoxGeometry(W * 0.66, 0.07, D * 0.26), panelMat);
+          pv.position.set(0, aboveH + 0.56, r * D * 0.22);
+          pv.rotation.x = 0.22;
+          this.buildingGroup.add(pv);
+        }
       }
     }
 

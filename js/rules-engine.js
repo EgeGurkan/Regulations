@@ -24,6 +24,48 @@ export function hasTechnicalData(b) {
   );
 }
 
+export function getOccupancyProfile(tur) {
+  const t = String(tur || '').trim().toLocaleLowerCase('tr');
+  if (t.includes('depo') || t.includes('arşiv') || t.includes('arsiv')) {
+    return {
+      code: 'depo',
+      label: 'Depo / Arşiv (30 m²/kişi)',
+      divisor: 30,
+      maxEscTwoSprink: 60,
+      maxEscTwoNoSprink: 30,
+      allowZemin25m: false,
+    };
+  }
+  if (t.includes('müze') || t.includes('muze')) {
+    return {
+      code: 'muze',
+      label: 'Müze (5 m²/kişi)',
+      divisor: 5,
+      maxEscTwoSprink: 60,
+      maxEscTwoNoSprink: 45,
+      allowZemin25m: false,
+    };
+  }
+  if (t.includes('lokal') || t.includes('sosyal tesis')) {
+    return {
+      code: 'lokal',
+      label: 'Lokal / Sosyal Tesis (1,5 m²/kişi)',
+      divisor: 1.5,
+      maxEscTwoSprink: 60,
+      maxEscTwoNoSprink: 45,
+      allowZemin25m: false,
+    };
+  }
+  return {
+    code: 'buro',
+    label: 'Büro / Şube (10 m²/kişi)',
+    divisor: 10,
+    maxEscTwoSprink: 75,
+    maxEscTwoNoSprink: 45,
+    allowZemin25m: true,
+  };
+}
+
 export function computeDerived(b) {
   // Statü: T='Var' -> U, T='Yok' & V dolu -> V'nin yılı, yoksa W
   let refYear = null;
@@ -45,18 +87,21 @@ export function computeDerived(b) {
       ? '2007 Öncesi (Mevcut Bina)'
       : '2007 Sonrası (Standart Bina)';
 
-  // Büro sınıfı: 10 m²/kişi (2007 Ek-5/A & 2026 Ek-5)
+  // Kullanım sınıfına göre dinamik m²/kişi katsayısı (2007 Ek-5/A & 2026 Ek-5 Net Alan)
+  const profile = getOccupancyProfile(b.tur);
   const ab = num(b.enBuyukKatAlan);
   const aa = num(b.toplamKapaliAlan);
-  const katKullanici = ab !== null && ab > 0 ? Math.ceil(ab / 10) : 0;
-  const toplamKullanici = aa !== null && aa > 0 ? Math.ceil(aa / 10) : 0;
+  const katKullanici = ab !== null && ab > 0 ? Math.ceil(ab / profile.divisor) : 0;
+  const toplamKullanici = aa !== null && aa > 0 ? Math.ceil(aa / profile.divisor) : 0;
 
+  // Yönetici onayı: Düşük tehlike sınıfı gereği 500 m² başına 1 adet + kazan dairesi varsa +1
   const minTup = Math.max(1, Math.ceil(n0(b.toplamKapaliAlan) / 500)) + (n0(b.kazanDairesiAlani) > 0 ? 1 : 0);
 
   return {
     refYear,
     is2007Oncesi,
     tabiStatu,
+    profile,
     katKullanici,
     toplamKullanici,
     minTup,
@@ -115,16 +160,20 @@ export function evaluateBuilding(b, mode = 'gap') {
   const AO = n0(b.rampaEgimi);
   const AP = n0(b.rampaSahanlik);
   const AV = n0(b.sondurucuSayisi);
+  const kazanKw = n0(b.kazanKapasiteKw);
+  const koridorH = num(b.koridorYuksekligi);
+  const gesKonumu = String(b.gesKonumu || 'Yok');
   const hasSprinkler = b.sprinkler === 'Var';
   const isHighRise = X > 21.5 || Y > 30.5;
+  const profile = derived.profile;
 
   // Zemin kat / 1-2 katlı küçük büro (<50 kişi) 25 m tek çıkış istisnası (2007 Md.147/6 & 2026 Md.32/4)
-  const zemin25mIstisna = AD <= 2 && AE <= 1 && Y < 21.5 && BV < 50;
+  const zemin25mIstisna = profile.allowZemin25m && AD <= 2 && AE <= 1 && Y < 21.5 && BV < 50;
 
   // --- KAT 1: KAÇIŞ MESAFESİ & ÇIKMAZ KORİDOR ---
   const maxEscape =
     AH >= 2
-      ? hasSprinkler ? 75 : 45
+      ? hasSprinkler ? profile.maxEscTwoSprink : profile.maxEscTwoNoSprink
       : hasSprinkler ? 30 : zemin25mIstisna ? 25 : 15;
   const maxDeadEnd = hasSprinkler ? 20 : 15;
 
@@ -180,6 +229,9 @@ export function evaluateBuilding(b, mode = 'gap') {
 
   if (AL < minCorridor07) cat2_07.push(`Koridor genişliği yetersiz: ${AL} cm, en az ${minCorridor07} cm olmalı (2007 Md.33/1).`);
   if (AL < minCorridor26) cat2_26.push(`Koridor genişliği yetersiz: ${AL} cm, en az ${minCorridor26} cm olmalı (2026 Md.33/3).`);
+  if (koridorH !== null && koridorH < 220) {
+    cat2_26.push(`Koridor yüksekliği yetersiz: ${koridorH} cm, en az 220 cm olmalı (2026 Md.33/5).`);
+  }
 
   if (AM < minDoorW07) cat2_07.push(`Çıkış kapısı genişliği yetersiz: ${AM} cm, en az ${minDoorW07} cm olmalı (2007 Md.47/1).`);
   if (AM < minDoorW26) cat2_26.push(`Çıkış kapısı genişliği yetersiz: ${AM} cm, en az ${minDoorW26} cm olmalı (2026 Md.47/1).`);
@@ -190,13 +242,18 @@ export function evaluateBuilding(b, mode = 'gap') {
   // --- KAT 3: SPRİNKLER [Müstakil] ---
   const cat3_07 = [];
   const cat3_26 = [];
+  const gesCephe = gesKonumu === 'Cephe';
   const reqSprink07 = !isSube && (isMevcut ? (Y > 51.5 || AF > 1000) : (Y > 30.5 || AF > 600));
-  const reqSprink26 = !isSube && (Y > 30.5 || AF > 300);
+  const reqSprink26 = !isSube && (Y > 30.5 || AF > 300 || gesCephe);
   if (reqSprink07 && !hasSprinkler) {
     cat3_07.push(`Otomatik yağmurlama (Sprinkler) sistemi zorunlu (2007 ${isMevcut ? 'Md.165: >51,5m / Otopark >1000m²' : 'Md.96: >30,5m / Otopark >600m²'}).`);
   }
   if (reqSprink26 && !hasSprinkler) {
-    cat3_26.push(`Otomatik yağmurlama (Sprinkler) sistemi zorunlu (2026 Md.98/2: Yapı >30,5m veya Otopark >300m²).`);
+    if (gesCephe) {
+      cat3_26.push(`Cephede GES bulunduğu için otomatik yağmurlama (Sprinkler) sistemi zorunlu (2026 Md.98/2-ğ & Md.141/5).`);
+    } else {
+      cat3_26.push(`Otomatik yağmurlama (Sprinkler) sistemi zorunlu (2026 Md.98/2: Yapı >30,5m veya Otopark >300m²).`);
+    }
   }
 
   // --- KAT 4: ALGILAMA & PANEL ---
@@ -218,6 +275,9 @@ export function evaluateBuilding(b, mode = 'gap') {
     cat4_07.push(`Sprinkler / Gazlı söndürme / Basınçlandırma yangın paneline bağlı olmalı (2007 Md.78-80).`);
     cat4_26.push(`Sprinkler / Gazlı söndürme / Basınçlandırma yangın paneline bağlı olmalı (2026 Md.79-81).`);
   }
+  if (b.haberlesme112 === 'Yok') {
+    cat4_26.push(`112 otomatik haberleşme / ihbar santrali bağlantısı zorunlu (2026 Md.76/3).`);
+  }
 
   // --- KAT 5: ANONS, DOLAP & İTFAİYE [Müstakil] ---
   const cat5_07 = [];
@@ -227,15 +287,23 @@ export function evaluateBuilding(b, mode = 'gap') {
       cat5_07.push(`Acil anons (sesli tahliye) sistemi zorunlu (2007 Md.81/7).`);
       cat5_26.push(`Acil anons (sesli tahliye) sistemi zorunlu (2026 Md.82/7).`);
     }
-    const reqDolap07 = isMevcut ? isHighRise : (isHighRise || AF > 600 || AG > 100);
+    // DÜZELTİLDİ: 2007 kazan dairesi yangın dolabı ısıl kapasite sınırıyla (>350 kW; mevcut bina >500 kW)
+    const gesCati1000 = gesKonumu === 'Çatı' && AC > 1000;
+    const reqDolap07 = isMevcut ? (isHighRise || kazanKw > 500) : (isHighRise || AF > 600 || kazanKw > 350);
     const reqDolap26 = isHighRise || AA > 1000 || AF > 300 || AG > 100;
-    if (reqDolap07 && b.yanginDolabi !== 'Var') cat5_07.push(`Yangın dolabı ve sabit boru tesisatı zorunlu (2007 Md.94/1-b${isMevcut ? ', 164' : ''}).`);
+    if (reqDolap07 && b.yanginDolabi !== 'Var') cat5_07.push(`Yangın dolabı ve sabit boru tesisatı zorunlu (2007 Md.94/1-b${isMevcut ? ', 164: Kazan >500 kW' : ': Kazan >350 kW'}).`);
     if (reqDolap26 && b.yanginDolabi !== 'Var') cat5_26.push(`Yangın dolabı ve sabit boru tesisatı zorunlu (2026 Md.96/1-b).`);
 
     const reqSuAlma07 = isMevcut ? (isHighRise || AF > 1000) : (isHighRise || AF > 600);
-    const reqSuAlma26 = isHighRise || AB > 1000 || AF > 300;
+    const reqSuAlma26 = isHighRise || AB > 1000 || AF > 300 || gesCati1000;
     if (reqSuAlma07 && b.itfaiyeSuAlma !== 'Var') cat5_07.push(`İtfaiye su alma ağzı zorunlu (2007 Md.94/1-a).`);
-    if (reqSuAlma26 && b.itfaiyeSuAlma !== 'Var') cat5_26.push(`İtfaiye su alma ağzı zorunlu (2026 Md.96/1-a).`);
+    if (reqSuAlma26 && b.itfaiyeSuAlma !== 'Var') {
+      cat5_26.push(
+        gesCati1000
+          ? `>1000 m² çatıda GES bulunduğu için itfaiye su alma ağzı zorunlu (2026 Md.96/1-a-1 & Md.141/5).`
+          : `İtfaiye su alma ağzı zorunlu (2026 Md.96/1-a).`
+      );
+    }
 
     const hasWet07 = reqDolap07 || reqSprink07 || b.yanginDolabi === 'Var' || hasSprinkler;
     const reqSuVerme07 = isMevcut ? (reqDolap07 && AB > 2000) : (hasWet07 && (isHighRise || AC > 1000));
@@ -279,7 +347,7 @@ export function evaluateBuilding(b, mode = 'gap') {
     }
   }
 
-  // --- KAT 7: AYDINLATMA, YÖNLENDİRME, KAPI, PANİK BAR, RAMPA, PROJE ---
+  // --- KAT 7: AYDINLATMA, KAPI, PANİK BAR, RAMPA, PROJE ---
   const cat7_07 = [];
   const cat7_26 = [];
   if (isHighRise || BW > 200 || AH >= 2 || AF > 0) {
@@ -320,6 +388,12 @@ export function evaluateBuilding(b, mode = 'gap') {
   // DÜZELTİLDİ: 2026 Md.5/9 Yapı Yüksekliği Y > 21.5 m
   if ((AB > 1000 || Y > 21.5) && b.tahliyeProjesi !== 'Var') {
     cat7_26.push(`Kat alanı >1000 m² veya Yapı yüksekliği >21,5 m olduğundan ayrı tahliye projesi zorunlu (2026 Md.5/9).`);
+  }
+  if (b.katTahliyePlani === 'Yok') {
+    cat7_26.push(`Her katta görünür kat tahliye planı asılı olmalı (2026 Md.5/11).`);
+  }
+  if (AD > 4 && b.geriGirisKapisi === 'Yok') {
+    cat7_26.push(`4+ katlı binalarda merdivenden kata geri giriş kapısı en az 4 katta bir olmalı (2026 Md.47/4).`);
   }
   if (AO > 0) {
     if (AO > 10 || (AP > 0 && AP < AK)) {
@@ -400,7 +474,7 @@ export function evaluateBuilding(b, mode = 'gap') {
     let final26 = c.issues26;
     let legalNote = null;
     if (applyLegalExemption) {
-      if (c.id === 'cat8') {
+      if (c.id === 'cat8' || c.id === 'cat3' || c.id === 'cat5') {
         final26 = c.issues26.filter(m => m.includes('EV şarj') || m.includes('GES'));
         if (c.issues26.length > final26.length) {
           legalNote = 'Md. 141 gereği mevcut yapıda muaf (yalnızca EV/GES denetlenir)';
@@ -447,7 +521,7 @@ export function evaluateBuilding(b, mode = 'gap') {
     door: (AM < minDoorW26 || AN < minDoorH26 || AH < reqExit26 || (BV > 50 && b.kapiYonuDisari === 'Hayır') || b.panikBar !== 'Evet')
       ? (AM < minDoorW07 || AN < minDoorH07 || AH < reqExit07 ? 'fail' : (applyLegalExemption ? 'ok' : 'warn'))
       : 'ok',
-    corridor: (AL < minCorridor26 || c1_deadEndFail)
+    corridor: (AL < minCorridor26 || (koridorH !== null && koridorH < 220) || c1_deadEndFail)
       ? (AL < minCorridor07 || c1_deadEndFail ? 'fail' : (applyLegalExemption ? 'ok' : 'warn'))
       : 'ok',
     escape: c1_escapeFail ? 'fail' : 'ok',
@@ -460,7 +534,7 @@ export function evaluateBuilding(b, mode = 'gap') {
       ? (reqSprink07 && !hasSprinkler ? 'fail' : (applyLegalExemption ? 'ok' : 'warn'))
       : 'ok',
     basement: (AF > 300 && !hasSprinkler) || (!isSube && b.kazanDairesiTedbir === 'Uygun Değil') ? 'warn' : 'ok',
-    roof: (evSarjFail || gesFail) ? 'fail' : 'ok',
+    roof: (evSarjFail || gesFail || (gesKonumu === 'Cephe' && !isSube && !hasSprinkler) || (gesKonumu === 'Çatı' && AC > 1000 && !isSube && b.itfaiyeSuAlma !== 'Var')) ? 'fail' : 'ok',
   };
 
   return {

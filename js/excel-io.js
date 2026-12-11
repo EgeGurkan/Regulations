@@ -1,8 +1,20 @@
 import { EXCEL_COLUMNS } from './schema.js';
 
-const INPUT_COLUMNS_V8 = EXCEL_COLUMNS.filter((c) => c.type !== 'formula');
+const INPUT_COLUMNS_V9 = EXCEL_COLUMNS.filter((c) => c.type !== 'formula');
 
-// Eski v6 şablon (75 sütun: A..BW) geriye dönük uyumluluk haritası (BL sonrası 2 sütun eksik)
+// v8/v7 şablon (77 sütun: A..BY) geriye dönük uyumluluk haritası (A..BU aynı, BV = notlar)
+const INPUT_COLUMNS_V8 = (() => {
+  const cols = [];
+  for (const c of INPUT_COLUMNS_V9) {
+    const idx = colLetterToIndex(c.col);
+    if (idx <= 73) cols.push(c); // A..BU (73)
+  }
+  const notlar = INPUT_COLUMNS_V9.find((c) => c.key === 'notlar');
+  if (notlar) cols.push({ ...notlar, col: 'BV' });
+  return cols;
+})();
+
+// Eski v6 şablon (75 sütun: A..BW) geriye dönük uyumluluk haritası (A..BL aynı)
 const V6_KEY_BY_COL = {
   BM: 'acilAsansor',
   BN: 'elektrikOdasiGazli',
@@ -16,15 +28,12 @@ const V6_KEY_BY_COL = {
 
 const INPUT_COLUMNS_V6 = (() => {
   const cols = [];
-  for (const c of INPUT_COLUMNS_V8) {
+  for (const c of INPUT_COLUMNS_V9) {
     const idx = colLetterToIndex(c.col);
-    if (idx <= 64) {
-      // A..BL (64) aynı
-      cols.push(c);
-    }
+    if (idx <= 64) cols.push(c); // A..BL (64)
   }
   for (const [col, key] of Object.entries(V6_KEY_BY_COL)) {
-    const def = INPUT_COLUMNS_V8.find((c) => c.key === key);
+    const def = INPUT_COLUMNS_V9.find((c) => c.key === key);
     if (def) cols.push({ ...def, col });
   }
   return cols;
@@ -52,6 +61,11 @@ function getCellPrimitive(cell) {
 
 function detectSchemaVersion(ws) {
   const row4 = ws.getRow(4);
+  const bvHeader = String(getCellPrimitive(row4.getCell(74)) || '').toLocaleLowerCase('tr');
+  const bxHeader = String(getCellPrimitive(row4.getCell(76)) || '').toLocaleLowerCase('tr');
+  if (bvHeader.includes('kw') || bvHeader.includes('kapasite') || bxHeader.includes('koridor')) {
+    return 'v9';
+  }
   const bmHeader = String(getCellPrimitive(row4.getCell(65)) || '').toLocaleLowerCase('tr');
   const bsHeader = String(getCellPrimitive(row4.getCell(71)) || '').toLocaleLowerCase('tr');
   if (bmHeader.includes('yönlendirme') || bsHeader.includes('kesme')) {
@@ -60,18 +74,24 @@ function detectSchemaVersion(ws) {
   return 'v6';
 }
 
-function fixExcelFormula(formula, schemaVer = 'v8') {
+function getColumnsForVersion(ver) {
+  if (ver === 'v9') return INPUT_COLUMNS_V9;
+  if (ver === 'v8') return INPUT_COLUMNS_V8;
+  return INPUT_COLUMNS_V6;
+}
+
+function fixExcelFormula(formula, schemaVer = 'v9') {
   if (typeof formula !== 'string') return formula;
   let s = formula;
-  // Kaçış karakteri (\\') temizliği
   s = s.replaceAll("\\'", "'");
-  // Askı yüksekliği düzeltmesi (2007 & 2026: <=90 cm)
   s = s.replaceAll('<>"Askıda >90 cm"', '<>"Askıda <=90 cm"');
   s = s.replaceAll('<>"Askıda <90 cm"', '<>"Askıda <=90 cm"');
   s = s.replaceAll('Askı(>90cm, Md.101)', 'Askı(<=90cm, Md.101)');
   s = s.replaceAll('Basınçlandırma(>21,5m, Md.45)', 'Basınçlandırma(>21,5m, Md.90)');
 
-  if (schemaVer === 'v8') {
+  if (schemaVer === 'v9') {
+    s = s.replace(/LEFT\('1_Bina_Envanter_Girisi'!CC(\d+),4\)="2007"/g, "LEFT('1_Bina_Envanter_Girisi'!CC$1,11)=\"2007 Öncesi\"");
+  } else if (schemaVer === 'v8') {
     s = s.replace(/LEFT\('1_Bina_Envanter_Girisi'!BW(\d+),4\)="2007"/g, "LEFT('1_Bina_Envanter_Girisi'!BW$1,11)=\"2007 Öncesi\"");
     s = s.replace(/OR\('1_Bina_Envanter_Girisi'!AB(\d+)>1000,'1_Bina_Envanter_Girisi'!X\1>21\.5\)/g, "OR('1_Bina_Envanter_Girisi'!AB$1>1000,'1_Bina_Envanter_Girisi'!Y$1>21.5)");
     s = s.replace(/AND\('1_Bina_Envanter_Girisi'!BY(\d+)>100,'1_Bina_Envanter_Girisi'!AT\1="Hayır"\)/g, "AND('1_Bina_Envanter_Girisi'!BX$1>100,'1_Bina_Envanter_Girisi'!AT$1=\"Hayır\")");
@@ -88,7 +108,7 @@ function fixExcelFormula(formula, schemaVer = 'v8') {
 }
 
 /**
- * Kullanıcının yüklediği Yangin_Degerlendirme (v8 / v7 / v6) Excel dosyasını okur.
+ * Kullanıcının yüklediği Yangın Değerlendirme (v9 / v8 / v7 / v6) Excel dosyasını okur.
  */
 export async function importExcelFile(file) {
   if (!window.ExcelJS) {
@@ -102,7 +122,7 @@ export async function importExcelFile(file) {
   if (!ws) throw new Error('Excel içinde "1_Bina_Envanter_Girisi" sayfası bulunamadı.');
 
   const schemaVer = detectSchemaVersion(ws);
-  const activeCols = schemaVer === 'v8' ? INPUT_COLUMNS_V8 : INPUT_COLUMNS_V6;
+  const activeCols = getColumnsForVersion(schemaVer);
 
   const rows = [];
   const maxRow = Math.min(ws.rowCount, 1504);
@@ -128,7 +148,6 @@ export async function importExcelFile(file) {
       }
     }
 
-    // Eski v6 dosyasından içe aktarıldıysa yeni v8 alanlarını anlamlı varsayılanlarla doldur
     if (schemaVer === 'v6') {
       item.acilYonlendirme = item.acilAydinlatma || '';
       item.evSarjKesmeButonu =
@@ -146,22 +165,22 @@ export async function importExcelFile(file) {
 }
 
 /**
- * Düzeltilmiş formüllerle v8 (veya içe aktarılan şablon) uyumlu .xlsx dosyası üretir ve indirir.
+ * Düzeltilmiş formüllerle v9 (veya içe aktarılan şablon) uyumlu .xlsx dosyası üretir ve indirir.
  */
-export async function exportExcelFile(inventory, importedBuffer = null, fileName = 'Yangin_Degerlendirme_v8_Duzeltilmis.xlsx') {
+export async function exportExcelFile(inventory, importedBuffer = null, fileName = 'Yangin_Degerlendirme_v9_Duzeltilmis.xlsx') {
   if (!window.ExcelJS) {
     throw new Error('ExcelJS kütüphanesi yüklenemedi.');
   }
 
   const wb = new window.ExcelJS.Workbook();
-  let schemaVer = 'v8';
+  let schemaVer = 'v9';
 
   if (importedBuffer) {
     await wb.xlsx.load(importedBuffer);
     const wsCheck = wb.getWorksheet('1_Bina_Envanter_Girisi');
     if (wsCheck) schemaVer = detectSchemaVersion(wsCheck);
   } else {
-    // Sıfırdan temiz, hassas verisiz v8 şablon oluştur (A..BY, 77 sütun)
+    // Sıfırdan temiz, hassas verisiz v9 şablon oluştur (A..CE, 83 sütun)
     const wsNew = wb.addWorksheet('1_Bina_Envanter_Girisi');
     wsNew.getCell('A1').value = 'ENVANTER GİRİŞ TABLOSU';
     const headerRow = wsNew.getRow(4);
@@ -171,26 +190,26 @@ export async function exportExcelFile(inventory, importedBuffer = null, fileName
     headerRow.font = { bold: true };
     headerRow.commit();
 
-    // Otomatik formül sütunları (A=1, BW=75, BX=76, BY=77)
+    // Otomatik formül sütunları (A=1, CC=81, CD=82, CE=83)
     const rowCount = Math.max(inventory.length, 50);
     for (let i = 0; i < rowCount; i++) {
       const r = 5 + i;
       const row = wsNew.getRow(r);
+      const divExpr = `IF(OR(E${r}="Depo Binası",E${r}="Şube Arşivi"),30,IF(E${r}="Müze",5,IF(OR(E${r}="Lokal",E${r}="Sosyal Tesis"),1.5,10)))`;
       row.getCell(1).value = { formula: `IF(B${r}="","",COUNTA($B$5:B${r}))` };
-      row.getCell(75).value = {
+      row.getCell(81).value = {
         formula: `IF(B${r}="","",IF(IF(AND(T${r}="Var",ISNUMBER(U${r})),U${r},IF(AND(T${r}="Yok",V${r}<>""),IF(ISNUMBER(V${r}),YEAR(V${r}),VALUE(RIGHT(TRIM(V${r}),4))),W${r}))<2008,"2007 Öncesi (Mevcut Bina)","2007 Sonrası (Standart Bina)"))`,
       };
-      row.getCell(76).value = { formula: `IF(AB${r}="","",ROUNDUP(AB${r}/10,0))` };
-      row.getCell(77).value = { formula: `IF(AA${r}="","",ROUNDUP(AA${r}/10,0))` };
+      row.getCell(82).value = { formula: `IF(AB${r}="","",ROUNDUP(AB${r}/${divExpr},0))` };
+      row.getCell(83).value = { formula: `IF(AA${r}="","",ROUNDUP(AA${r}/${divExpr},0))` };
     }
   }
 
   const ws1 = wb.getWorksheet('1_Bina_Envanter_Girisi');
   if (!ws1) throw new Error('Şablonda 1_Bina_Envanter_Girisi sayfası bulunamadı.');
 
-  const activeCols = schemaVer === 'v8' ? INPUT_COLUMNS_V8 : INPUT_COLUMNS_V6;
+  const activeCols = getColumnsForVersion(schemaVer);
 
-  // Mevcut tüm girdi satırlarını temizle (silinen satırlar artmasın) ve güncel envanteri sırayla yaz
   const maxClear = Math.min(ws1.rowCount, 1504);
   for (let r = 5; r <= maxClear; r++) {
     const row = ws1.getRow(r);
@@ -223,7 +242,6 @@ export async function exportExcelFile(inventory, importedBuffer = null, fileName
     row.commit();
   }
 
-  // İçe aktarılan şablondaki formül hatalarını export sırasında otomatik düzelt
   if (importedBuffer) {
     for (const sname of ['2_Degerlendirme_Ozeti', '3_Uygunsuzluk_Detaylari']) {
       const ws = wb.getWorksheet(sname);
