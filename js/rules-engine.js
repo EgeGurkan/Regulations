@@ -1,6 +1,9 @@
 /**
  * Yangın Yönetmeliği Kural Motoru (Büro Binaları Sınıfı)
  * Resmi 19.12.2007 ve 27.11.2026 Yönetmelikleri — Düzeltilmiş Kurallar
+ * İki Mod:
+ *   - 'gap'   : 2026 Tam Gap Analizi (tüm binalar 2026 eşiklerine göre denetlenir)
+ *   - 'legal' : Hukuki Muafiyet Modu (2026 Md. 141 — 2007'ye uygun mevcut binalarda sadece EV Şarj & GES zorunlu)
  */
 
 const num = (v) => {
@@ -22,6 +25,7 @@ export function hasTechnicalData(b) {
 }
 
 export function computeDerived(b) {
+  // Statü: T='Var' -> U, T='Yok' & V dolu -> V'nin yılı, yoksa W
   let refYear = null;
   if (b.calismaRuhsatiVar === 'Var' && num(b.calismaRuhsatiYili)) {
     refYear = num(b.calismaRuhsatiYili);
@@ -41,6 +45,7 @@ export function computeDerived(b) {
       ? '2007 Öncesi (Mevcut Bina)'
       : '2007 Sonrası (Standart Bina)';
 
+  // Büro sınıfı: 10 m²/kişi (2007 Ek-5/A & 2026 Ek-5)
   const ab = num(b.enBuyukKatAlan);
   const aa = num(b.toplamKapaliAlan);
   const katKullanici = ab !== null && ab > 0 ? Math.ceil(ab / 10) : 0;
@@ -58,6 +63,11 @@ export function computeDerived(b) {
   };
 }
 
+/**
+ * Tek bir şube/bina için 2007 ve 2026 değerlendirmesi
+ * @param {object} b - Envanter satırı
+ * @param {'gap'|'legal'} mode - 2026 değerlendirme modu
+ */
 export function evaluateBuilding(b, mode = 'gap') {
   const derived = computeDerived(b);
   const filled = hasTechnicalData(b);
@@ -81,7 +91,7 @@ export function evaluateBuilding(b, mode = 'gap') {
   }
 
   const isSube = b.sorumlulukTipi === 'Bina İçi Bağımsız Bölüm (Şube)';
-  const isMevcut = derived.is2007Oncesi;
+  const isMevcut = derived.is2007Oncesi; // DÜZELTİLDİ: gerçek 2007 Öncesi ayrımı!
   const BV = derived.katKullanici;
   const BW = derived.toplamKullanici;
 
@@ -108,8 +118,10 @@ export function evaluateBuilding(b, mode = 'gap') {
   const hasSprinkler = b.sprinkler === 'Var';
   const isHighRise = X > 21.5 || Y > 30.5;
 
+  // Zemin kat / 1-2 katlı küçük büro (<50 kişi) 25 m tek çıkış istisnası (2007 Md.147/6 & 2026 Md.32/4)
   const zemin25mIstisna = AD <= 2 && AE <= 1 && Y < 21.5 && BV < 50;
 
+  // --- KAT 1: KAÇIŞ MESAFESİ & ÇIKMAZ KORİDOR ---
   const maxEscape =
     AH >= 2
       ? hasSprinkler ? 75 : 45
@@ -131,6 +143,7 @@ export function evaluateBuilding(b, mode = 'gap') {
     cat1_26.push(`${msg} (2026 Ek-6).`);
   }
 
+  // --- KAT 2: ÇIKIŞLAR & ÖLÇÜLER ---
   const reqExit07 =
     BV > 1000 ? 4
     : BV > (isMevcut ? 600 : 500) ? 3
@@ -174,6 +187,7 @@ export function evaluateBuilding(b, mode = 'gap') {
   if (AN < minDoorH07) cat2_07.push(`Çıkış kapısı yüksekliği yetersiz: ${AN} cm, en az ${minDoorH07} cm olmalı (2007 Md.47/1).`);
   if (AN < minDoorH26) cat2_26.push(`Çıkış kapısı yüksekliği yetersiz: ${AN} cm, en az ${minDoorH26} cm olmalı (2026 Md.47/1).`);
 
+  // --- KAT 3: SPRİNKLER [Müstakil] ---
   const cat3_07 = [];
   const cat3_26 = [];
   const reqSprink07 = !isSube && (isMevcut ? (Y > 51.5 || AF > 1000) : (Y > 30.5 || AF > 600));
@@ -185,6 +199,7 @@ export function evaluateBuilding(b, mode = 'gap') {
     cat3_26.push(`Otomatik yağmurlama (Sprinkler) sistemi zorunlu (2026 Md.98/2: Yapı >30,5m veya Otopark >300m²).`);
   }
 
+  // --- KAT 4: ALGILAMA & PANEL ---
   const cat4_07 = [];
   const cat4_26 = [];
   if ((Y > 30.5 || AA > 5000) && b.otomatikAlgilama !== 'Var') {
@@ -204,6 +219,7 @@ export function evaluateBuilding(b, mode = 'gap') {
     cat4_26.push(`Sprinkler / Gazlı söndürme / Basınçlandırma yangın paneline bağlı olmalı (2026 Md.79-81).`);
   }
 
+  // --- KAT 5: ANONS, DOLAP & İTFAİYE [Müstakil] ---
   const cat5_07 = [];
   const cat5_26 = [];
   if (!isSube) {
@@ -228,6 +244,7 @@ export function evaluateBuilding(b, mode = 'gap') {
     if (reqSuVerme26 && b.itfaiyeSuVerme !== 'Var') cat5_26.push(`Dış itfaiye su verme bağlantısı zorunlu (2026 Md.99/1).`);
   }
 
+  // --- KAT 6: BASINÇLANDIRMA, HOL, DUMAN, ASANSÖR [Müstakil] ---
   const cat6_07 = [];
   const cat6_26 = [];
   if (!isSube) {
@@ -245,10 +262,10 @@ export function evaluateBuilding(b, mode = 'gap') {
       cat6_26.push(`Merdiven basınçlandırma sistemi zorunlu (2026 Md.90: Merdiven evi >21,5m veya Bodrum >4).`);
     }
     if ((Y > 51.5 || AF > 2000) && b.mekanikDumanTahliye !== 'Var') {
-      cat6_07.push(`Duman tahliye sistemi zorunlu (2007: Yapı >51,5m veya Otopark >2000m²).`);
+      cat6_07.push(`Mekanik duman tahliye sistemi zorunlu (2007: Yapı >51,5m veya Otopark >2000m²).`);
     }
     if ((Y > 51.5 || AF > 1000) && b.mekanikDumanTahliye !== 'Var') {
-      cat6_26.push(`Duman tahliye sistemi zorunlu (2026 Md.60/8, 88/11: Yapı >51,5m veya Otopark >1000m²).`);
+      cat6_26.push(`Mekanik duman tahliye sistemi zorunlu (2026 Md.60/8, 88/11: Yapı >51,5m veya Otopark >1000m²).`);
     }
     if (!isMevcut && Y > 51.5 && b.acilAsansor !== 'Var') {
       cat6_07.push(`Acil durum (itfaiyeci) asansörü zorunlu (2007 Md.63/2: Yapı >51,5m).`);
@@ -262,17 +279,27 @@ export function evaluateBuilding(b, mode = 'gap') {
     }
   }
 
+  // --- KAT 7: AYDINLATMA, YÖNLENDİRME, KAPI, PANİK BAR, RAMPA, PROJE ---
   const cat7_07 = [];
   const cat7_26 = [];
-  if ((isHighRise || BW > 200 || AH >= 2 || AF > 0) && b.acilAydinlatma !== 'Var') {
-    cat7_07.push(`Acil durum aydınlatma ve yönlendirme zorunlu (2007 Md.72-73).`);
+  if (isHighRise || BW > 200 || AH >= 2 || AF > 0) {
+    if (b.acilAydinlatma !== 'Var') {
+      cat7_07.push(`Acil durum aydınlatma sistemi zorunlu (2007 Md.72).`);
+    }
+    if (b.acilYonlendirme !== 'Var') {
+      cat7_07.push(`Acil durum yönlendirme sistemi zorunlu (2007 Md.73).`);
+    }
   }
   if (b.acilAydinlatma !== 'Var') {
-    cat7_26.push(`Acil durum aydınlatma ve yönlendirme tüm işyerlerinde zorunlu (2026 Md.73-74).`);
+    cat7_26.push(`Acil durum aydınlatma sistemi tüm işyerlerinde zorunlu (2026 Md.73).`);
+  }
+  if (b.acilYonlendirme !== 'Var') {
+    cat7_26.push(`Acil durum yönlendirme sistemi tüm işyerlerinde zorunlu (2026 Md.74).`);
   }
   if ((AD > 1 || BV > 100) && b.yanginKapilari !== 'Var') {
     cat7_07.push(`60/90 dk dayanıklı yangın kapısı zorunlu (2007 Md.47/3).`);
   }
+  // DÜZELTİLDİ: 2026 Md.47/3 kaçış merdiveni / bodrum / yüksek bina kapıları
   if ((AD > 1 || AE >= 1 || Y > 21.5) && b.yanginKapilari !== 'Var') {
     cat7_26.push(`Kaçış merdiveni ve yangın güvenlik holü kapıları 60/90 dk yangın kapısı olmalı (2026 Md.47/3).`);
   }
@@ -280,6 +307,7 @@ export function evaluateBuilding(b, mode = 'gap') {
     cat7_07.push(`50+ kişi mekanda çıkış kapıları dışarı (kaçış yönüne) açılmalı (2007 Md.47/2).`);
     cat7_26.push(`50+ kişi mekanda çıkış kapıları dışarı (kaçış yönüne) açılmalı (2026 Md.47/2).`);
   }
+  // DÜZELTİLDİ: 2007 Md.47/5 kat kullanıcı sayısı BV > 100
   if (BV > 100 && b.panikBar === 'Hayır') {
     cat7_07.push(`Katta 100+ kişi bulunduğundan panik bar zorunlu (2007 Md.47/5).`);
   }
@@ -289,6 +317,7 @@ export function evaluateBuilding(b, mode = 'gap') {
   if (AB > 2000 && b.tahliyeProjesi !== 'Var') {
     cat7_07.push(`Kat alanı >2000 m² olduğundan ayrı tahliye projesi zorunlu (2007 Md.6/4).`);
   }
+  // DÜZELTİLDİ: 2026 Md.5/9 Yapı Yüksekliği Y > 21.5 m
   if ((AB > 1000 || Y > 21.5) && b.tahliyeProjesi !== 'Var') {
     cat7_26.push(`Kat alanı >1000 m² veya Yapı yüksekliği >21,5 m olduğundan ayrı tahliye projesi zorunlu (2026 Md.5/9).`);
   }
@@ -301,6 +330,7 @@ export function evaluateBuilding(b, mode = 'gap') {
     }
   }
 
+  // --- KAT 8: TÜP, PANO, KAZAN, MUTFAK, EV/GES, EKİP ---
   const cat8_07 = [];
   const cat8_26 = [];
   if (AV < derived.minTup) {
@@ -312,6 +342,7 @@ export function evaluateBuilding(b, mode = 'gap') {
     cat8_07.push(`Yangın tüpleri görünür, erişilebilir, ısıtıcılardan uzak ve işaretli olmalı (2007 Md.99/4).`);
     cat8_26.push(`Yangın tüpleri görünür, erişilebilir, ısıtıcılardan uzak ve işaretli olmalı (2026 Md.101/4).`);
   }
+  // DÜZELTİLDİ: Hem 2007 Md.99/5 hem 2026 Md.101/5 alt kısım en fazla 90 cm (<= 90 cm)!
   if (b.tupAskiDurumu && b.tupAskiDurumu !== 'Askıda <=90 cm') {
     cat8_07.push(`Yangın tüpü yerde duramaz ve <=90 cm yüksekliğe asılmalı (2007 Md.99/5).`);
     cat8_26.push(`Yangın tüpü yerde duramaz; alt kısmı en fazla 90 cm (<=90 cm) yüksekliğe asılmalı (2026 Md.101/5).`);
@@ -332,11 +363,17 @@ export function evaluateBuilding(b, mode = 'gap') {
   if (b.anaPanoSondurme !== 'Var') {
     cat8_26.push(`Ana elektrik panosunda TS EN 15004 uyumlu otomatik söndürme zorunlu (2026 Md.100/7).`);
   }
-  const evSarjFail = String(b.evSarj || '').includes('Eksik');
+  // EV Şarj & GES (Mevcut yapılarda da 2026 Md. 141/4-5 gereği ZORUNLU!)
+  const hasEvSarj = String(b.evSarj || '').startsWith('Var');
+  const evSarjEksik = String(b.evSarj || '').includes('Eksik');
+  const evSarjButonFail = hasEvSarj && b.evSarjKesmeButonu === 'Yok';
+  const evSarjFail = evSarjEksik || evSarjButonFail;
   const gesFail = String(b.gesDurumu || '').includes('Eksik');
-  if (evSarjFail) cat8_26.push(`EV şarj istasyonu yangın tedbirleri eksik (2026 Md.60 & Md.141/4 — mevcut yapılarda da zorunlu).`);
+  if (evSarjEksik) cat8_26.push(`EV şarj istasyonu yangın tedbirleri eksik (2026 Md.60 & Md.141/4 — mevcut yapılarda da zorunlu).`);
+  if (evSarjButonFail) cat8_26.push(`EV şarj istasyonu acil enerji kesme butonu zorunlu (2026 Md.60/4-c & Md.141/4 — mevcut yapılarda da zorunlu).`);
   if (gesFail) cat8_26.push(`GES acil kesici / yerleşim planı / güvenlik tedbirleri eksik (2026 Md.68 & Md.141/5 — mevcut yapılarda da zorunlu).`);
 
+  // DÜZELTİLDİ: 2026 Md.128/1 de 50 kişiden fazla insan bulunan yapılarda ekip zorunlu kılar
   if (BW > 50 && b.ekipTatbikat !== 'Var') {
     cat8_07.push(`50+ kullanıcılı binada acil durum ekipleri ve yıllık tatbikat zorunlu (2007 Md.126, 129).`);
     cat8_26.push(`50+ kullanıcılı binada acil durum ekipleri ve tatbikat zorunlu (2026 Md.128, 131).`);
@@ -356,6 +393,7 @@ export function evaluateBuilding(b, mode = 'gap') {
   const failCount2007 = rawCategories.filter(c => c.issues07.length > 0).length;
   const status2007 = failCount2007 === 0 ? 'UYGUN' : 'UYGUN DEĞİL';
 
+  // Hukuki Muafiyet Modu (2026 Md. 141): Mevcut bina (2007'ye uygun veya mevcut yapı) için 2026'da yalnızca EV Şarj & GES zorunlu!
   const applyLegalExemption = mode === 'legal' && status2007 === 'UYGUN';
 
   const categories = rawCategories.map(c => {
@@ -402,6 +440,7 @@ export function evaluateBuilding(b, mode = 'gap') {
     summaryText = 'Her iki yönetmelikte ortak eksikler';
   }
 
+  // 3D Hotspot renk durumları
   const hotspotStatus = {
     height: (cat3_26.length || cat6_26.length) && !applyLegalExemption ? 'warn' : 'ok',
     area: derived.toplamKullanici > 0 ? 'ok' : 'neutral',

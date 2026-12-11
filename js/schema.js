@@ -1,4 +1,4 @@
-// Yangin_Degerlendirme_v6.xlsx — A..BW (75 sütun) tam şema haritası
+// Yangin_Degerlendirme_v8.xlsx — A..BY (77 sütun) tam şema haritası
 export const DROPDOWNS = {
   sorumlulukTipi: [
     'Müstakil Banka Binası / GM',
@@ -119,28 +119,31 @@ export const EXCEL_COLUMNS = [
   { col: 'BG', key: 'mutfaktaDogalgaz', label: 'Mutfakta Doğalgaz Var mı?', type: 'select', options: 'varYok', group: 'mekanik' },
   { col: 'BH', key: 'mutfakDavlumbaz', label: 'Mutfak Davlumbaz Söndürme', type: 'select', options: 'mutfakDavlumbaz', group: 'mekanik' },
 
-  // BI-BT: Elektrik & Operasyon
+  // BI-BV: Elektrik & Operasyon (v8: BL/BM ayrıldı, BS EV Şarj Acil Kesme Butonu eklendi)
   { col: 'BI', key: 'otomatikAlgilama', label: 'Otomatik Yangın Algılama', type: 'select', options: 'varYok', group: 'elektrik', hotspot: 'sprinkler' },
   { col: 'BJ', key: 'uyariButonuSiren', label: 'Yangın Uyarı Butonu & Siren', type: 'select', options: 'varYok', group: 'elektrik' },
   { col: 'BK', key: 'acilAnons', label: 'Acil Anons (Sesli Tahliye)', type: 'select', options: 'varYok', group: 'elektrik', mustakilOnly: true },
-  { col: 'BL', key: 'acilAydinlatma', label: 'Acil Durum Aydınlatma & Yönlendirme', type: 'select', options: 'varYok', group: 'elektrik', hotspot: 'corridor' },
-  { col: 'BM', key: 'acilAsansor', label: 'Acil Durum (İtfaiyeci) Asansörü', type: 'select', options: 'varYok', group: 'elektrik', mustakilOnly: true },
-  { col: 'BN', key: 'elektrikOdasiGazli', label: 'Elektrik Odası Gazlı Söndürme', type: 'select', options: 'mevcutDegil', group: 'elektrik' },
-  { col: 'BO', key: 'anaPanoSondurme', label: 'Ana Elektrik Panosu Oto. Söndürme (Md.100/7)', type: 'select', options: 'varYok', group: 'elektrik' },
-  { col: 'BP', key: 'panelBaglantisi', label: 'Sprinkler/Gazlı/Basınç. Panele Bağlı mı? (Md.79-81)', type: 'select', options: 'evetHayirUygulanmaz', group: 'elektrik' },
-  { col: 'BQ', key: 'evSarj', label: 'EV Şarj İstasyonu Durumu (Md.60)', type: 'select', options: 'evSarj', group: 'elektrik', hotspot: 'roof' },
-  { col: 'BR', key: 'gesDurumu', label: 'GES (Güneş Enerjisi) Durumu (Md.68/141)', type: 'select', options: 'ges', group: 'elektrik', hotspot: 'roof' },
-  { col: 'BS', key: 'ekipTatbikat', label: 'Ekip / Tatbikat / Periyodik Bakım (Md.128)', type: 'select', options: 'varYok', group: 'elektrik' },
-  { col: 'BT', key: 'notlar', label: 'Genel / Madde Bazlı Notlar', type: 'textarea', group: 'elektrik' },
+  { col: 'BL', key: 'acilAydinlatma', label: 'Acil Durum Aydınlatma Sistemi Durumu', type: 'select', options: 'varYok', group: 'elektrik', hotspot: 'corridor' },
+  { col: 'BM', key: 'acilYonlendirme', label: 'Acil Durum Yönlendirme Sistemi Durumu', type: 'select', options: 'varYok', group: 'elektrik', hotspot: 'corridor' },
+  { col: 'BN', key: 'acilAsansor', label: 'Acil Durum (İtfaiyeci) Asansörü', type: 'select', options: 'varYok', group: 'elektrik', mustakilOnly: true },
+  { col: 'BO', key: 'elektrikOdasiGazli', label: 'Elektrik Odası Gazlı Söndürme', type: 'select', options: 'mevcutDegil', group: 'elektrik' },
+  { col: 'BP', key: 'anaPanoSondurme', label: 'Ana Elektrik Panosu Oto. Söndürme (Md.100/7)', type: 'select', options: 'varYok', group: 'elektrik' },
+  { col: 'BQ', key: 'panelBaglantisi', label: 'Sprinkler/Gazlı/Basınç. Panele Bağlı mı? (Md.79-81)', type: 'select', options: 'evetHayirUygulanmaz', group: 'elektrik' },
+  { col: 'BR', key: 'evSarj', label: 'EV Şarj İstasyonu Durumu (Md.60)', type: 'select', options: 'evSarj', group: 'elektrik', hotspot: 'roof' },
+  { col: 'BS', key: 'evSarjKesmeButonu', label: 'EV Şarj Acil Durum Kesme Butonu (Var/Yok)', type: 'select', options: 'varYokUygulanmaz', group: 'elektrik', hotspot: 'roof' },
+  { col: 'BT', key: 'gesDurumu', label: 'GES (Güneş Enerjisi) Durumu (Md.68/141)', type: 'select', options: 'ges', group: 'elektrik', hotspot: 'roof' },
+  { col: 'BU', key: 'ekipTatbikat', label: 'Ekip / Tatbikat / Periyodik Bakım (Md.128)', type: 'select', options: 'varYok', group: 'elektrik' },
+  { col: 'BV', key: 'notlar', label: 'Genel / Madde Bazlı Notlar', type: 'textarea', group: 'elektrik' },
 
-  // BU-BW: Otomatik Formül Sütunları
-  { col: 'BU', key: 'tabiStatu', label: 'Tabi Olduğu Statü', type: 'formula' },
-  { col: 'BV', key: 'katKullanici', label: 'En Yoğun Kat Kullanıcı', type: 'formula' },
-  { col: 'BW', key: 'toplamKullanici', label: 'Toplam Kullanıcı', type: 'formula' },
+  // BW-BY: Otomatik Formül Sütunları
+  { col: 'BW', key: 'tabiStatu', label: 'Tabi Olduğu Statü', type: 'formula' },
+  { col: 'BX', key: 'katKullanici', label: 'En Yoğun Kat Kullanıcı', type: 'formula' },
+  { col: 'BY', key: 'toplamKullanici', label: 'Toplam Kullanıcı', type: 'formula' },
 ];
 
 export const COLUMN_BY_KEY = Object.fromEntries(EXCEL_COLUMNS.map(c => [c.key, c]));
 
+// Yeni bir şube için varsayılan örnek teknik veri şablonu (kullanıcı isterse "Hızlı Örnek Doldur" diyebilir)
 export function createSampleTechnicalData(isMustakil = false) {
   if (isMustakil) {
     return {
@@ -192,11 +195,13 @@ export function createSampleTechnicalData(isMustakil = false) {
       uyariButonuSiren: 'Var',
       acilAnons: 'Var',
       acilAydinlatma: 'Var',
+      acilYonlendirme: 'Var',
       acilAsansor: 'Yok',
       elektrikOdasiGazli: 'Mevcut',
       anaPanoSondurme: 'Var',
       panelBaglantisi: 'Evet',
       evSarj: 'Şarj İstasyonu Yok',
+      evSarjKesmeButonu: 'Uygulanmaz',
       gesDurumu: 'GES Yok',
       ekipTatbikat: 'Var',
       notlar: '',
@@ -251,11 +256,13 @@ export function createSampleTechnicalData(isMustakil = false) {
     uyariButonuSiren: 'Var',
     acilAnons: 'Yok',
     acilAydinlatma: 'Var',
+    acilYonlendirme: 'Var',
     acilAsansor: 'Yok',
     elektrikOdasiGazli: 'Mevcut Değil',
     anaPanoSondurme: 'Var',
     panelBaglantisi: 'Uygulanmaz',
     evSarj: 'Şarj İstasyonu Yok',
+    evSarjKesmeButonu: 'Uygulanmaz',
     gesDurumu: 'GES Yok',
     ekipTatbikat: 'Var',
     notlar: '',
