@@ -2,7 +2,7 @@
 
 **Binaların Yangından Korunması Hakkında Yönetmelik** (19.12.2007 ve 27.11.2026) hükümlerine göre büro ve hizmet binalarının teknik ön değerlendirmesini yapan, **3D etkileşimli bina modelleyicisi** ve **Excel (`.xlsx`) içe/dışa aktarım** desteği sunan modern, tamamen tarayıcı tabanlı (client-side) web uygulamasıdır.
 
-- **Canlı Uygulama (GitHub Pages):** [https://egegurkan.github.io/Regulations/](https://egegurkan.github.io/Regulations/)
+- **Live** [https://egegurkan.github.io/Regulations/](https://egegurkan.github.io/Regulations/)
 
 ---
 
